@@ -11,7 +11,18 @@ file(GLOB_RECURSE ALL_SRCS
 
 include_directories(src)
 
-add_executable(HelloGL ${ALL_SRCS})
+add_custom_command(
+    OUTPUT shaders.gen.hpp
+    COMMAND cd ${CMAKE_SOURCE_DIR}/src/shaders && ./shader_preprocessor.bash
+    COMMENT "converting shaders to headers"
+    VERBATIM
+)
 
+add_custom_target(preprocess_shaders DEPENDS shaders.gen.hpp)
+
+add_executable(HelloGL ${ALL_SRCS})
+add_dependencies(HelloGL preprocess_shaders)
+
+## compile options
 target_compile_options(HelloGL PUBLIC -Wno-unused-parameter -Wall -Werror)
 target_link_libraries(HelloGL -lglfw -lGL)
