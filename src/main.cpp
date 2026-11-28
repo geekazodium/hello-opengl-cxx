@@ -1,6 +1,7 @@
 #define GL_GLEXT_PROTOTYPES 1
 #define GL3_PROTOTYPES 1
 #include <GL/gl.h>
+#include <GL/glext.h>
 #include <GLFW/glfw3.h>
 #include <cstddef>
 #include <iostream>
@@ -22,8 +23,13 @@ void processWindow(GLFWwindow* window){
     }
 }
 
+static volatile int windowWidth = 600;
+static volatile int windowHeight = 600;
+
 void updateFrameBufferSize(GLFWwindow* window, int width, int height){
     glViewport(0, 0, width, height);
+    windowWidth = width;
+    windowHeight = height;
 }
 int main()
 {
@@ -34,7 +40,7 @@ int main()
     #ifdef __APPLE__
     glfwWindowHint(GLFW_OPENGL_FORWARD_COMPAT, GL_TRUE);
     #endif
-    GLFWwindow* window = glfwCreateWindow(600, 600, "what", NULL, NULL);
+    GLFWwindow* window = glfwCreateWindow(windowWidth, windowHeight, "what", NULL, NULL);
 
     if(window == NULL){
         std::cout << "failed to initialize window" << std::endl;
@@ -75,6 +81,8 @@ int main()
     glDeleteShader(vertexShader);
     glDeleteShader(fragmentShader);
 
+    GLHandle v = glGetUniformLocation(program, "viewportSize");
+
     while(!glfwWindowShouldClose(window)){
         processWindow(window);
 
@@ -82,6 +90,7 @@ int main()
         glClear(GL_DEPTH_BUFFER_BIT | GL_COLOR_BUFFER_BIT);
         
         glUseProgram(program);
+        glUniform2f(v,windowWidth,windowHeight);
         glBindVertexArray(triangleVAO);
 
         glDrawArrays(GL_TRIANGLES, 0, 3);
