@@ -1,15 +1,15 @@
+#include <optional>
 #define GL_GLEXT_PROTOTYPES 1
 #define GL3_PROTOTYPES 1
 #include <GL/gl.h>
 #include <GL/glext.h>
 #include <GLFW/glfw3.h>
+#include "shaders/shader.h"
 #include <cstddef>
 #include <iostream>
 
 #include "shaders/orange_tri_frag.gen.hpp"
 #include "shaders/orange_tri_vert.gen.hpp"
-
-typedef unsigned int GLHandle;
 
 static const float vertices[] = {
     -0.5f, -0.5f, 0.0f,
@@ -52,10 +52,10 @@ int main()
 
     glfwSetFramebufferSizeCallback(window, updateFrameBufferSize);
 
-    GLHandle triangleVAO;
+    GLuint triangleVAO;
     glGenVertexArrays(1, &triangleVAO);
     
-    GLHandle triangleVBO;
+    GLuint triangleVBO;
     glGenBuffers(1, &triangleVBO);
 
     glBindVertexArray(triangleVAO);
@@ -65,40 +65,26 @@ int main()
     glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 3 * sizeof(float), (void*)0);
     glEnableVertexAttribArray(0); 
 
-    GLHandle vertexShader = glCreateShader(GL_VERTEX_SHADER);
-    glShaderSource(vertexShader, 1, &orange_tri_vert, NULL);
-    glCompileShader(vertexShader);
+    std::optional<ShaderProgram> program = ShaderProgram::createFromSource(orange_tri_vert, orange_tri_frag);
+    if(program){
+        GLuint v = (*program).getUniformLocation("viewportParams");
 
-    GLHandle fragmentShader = glCreateShader(GL_FRAGMENT_SHADER);
-    glShaderSource(fragmentShader, 1, &orange_tri_frag, NULL);
-    glCompileShader(fragmentShader);
+        while(!glfwWindowShouldClose(window)){
+            processWindow(window);
 
-    GLHandle program = glCreateProgram();
-    glAttachShader(program, vertexShader);
-    glAttachShader(program, fragmentShader);
-    glLinkProgram(program);
+            glClearColor(.1, .3, .4, 1);
+            glClear(GL_DEPTH_BUFFER_BIT | GL_COLOR_BUFFER_BIT);
+            
+            (*program).glUse();
+            glUniform4f(v,windowWidth,windowHeight, 1./windowWidth, 1./windowHeight);
+            glBindVertexArray(triangleVAO);
 
-    glDeleteShader(vertexShader);
-    glDeleteShader(fragmentShader);
+            glDrawArrays(GL_TRIANGLES, 0, 3);
 
-    GLHandle v = glGetUniformLocation(program, "viewportSize");
-
-    while(!glfwWindowShouldClose(window)){
-        processWindow(window);
-
-        glClearColor(.1, .3, .4, 1);
-        glClear(GL_DEPTH_BUFFER_BIT | GL_COLOR_BUFFER_BIT);
-        
-        glUseProgram(program);
-        glUniform2f(v,windowWidth,windowHeight);
-        glBindVertexArray(triangleVAO);
-
-        glDrawArrays(GL_TRIANGLES, 0, 3);
-
-        glfwSwapBuffers(window);
-        glfwPollEvents();
+            glfwSwapBuffers(window);
+            glfwPollEvents();
+        }
     }
-
     glfwDestroyWindow(window);
     glfwTerminate();
     return 0;

@@ -1,5 +1,5 @@
-uniform vec2 viewportSize;
+uniform vec4 viewportParams;
 
 vec2 GetNDC(){
-    return gl_FragCoord.xy / viewportSize * 2. + 1.;
+    return gl_FragCoord.xy * viewportParams.zw * 2. + 1.;
 }
