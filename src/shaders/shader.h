@@ -12,8 +12,8 @@ struct ShaderProgram final{
         this->handle = handle;
     };
     public:
-        static std::optional<ShaderProgram> createFromSource(const char *vertex, const char *fragment);
+        static std::optional<ShaderProgram> create_from_source(const char *vertex, const char *fragment);
 
         void glUse();
-        GLuint getUniformLocation(char const *const name);
+        GLint getUniformLocation(char const *const name);
 };

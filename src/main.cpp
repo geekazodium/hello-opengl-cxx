@@ -1,4 +1,5 @@
 #include <optional>
+#include <vector>
 #define GL_GLEXT_PROTOTYPES 1
 #define GL3_PROTOTYPES 1
 #include <GL/gl.h>
@@ -8,22 +9,12 @@
 #include <cstddef>
 #include <iostream>
 
-#include "shaders/orange_tri_frag.gen.hpp"
-#include "shaders/orange_tri_vert.gen.hpp"
+#include "vertex_data.h"
+
 #include "shaders/error_frag.gen.hpp"
 #include "shaders/error_vert.gen.hpp"
-
-static const float vertices[] = {
-     0.5f,  0.5f, 0.0f,  // top right
-     0.5f, -0.5f, 0.0f,  // bottom right
-    -0.5f, -0.5f, 0.0f,  // bottom left
-    -0.5f,  0.5f, 0.0f   // top left 
-};
-static const unsigned int indices[] = {  // note that we start from 0!
-    0, 1, 3,   // first triangle
-    1, 2, 3    // second triangle
-}; 
-
+#include "shaders/orange_tri_frag.gen.hpp"
+#include "shaders/orange_tri_vert.gen.hpp"
 
 static volatile int windowWidth = 600;
 static volatile int windowHeight = 600;
@@ -40,8 +31,8 @@ void updateFrameBufferSize(GLFWwindow* window, int width, int height){
     windowHeight = height;
 }
 
-void gameLoop(GLFWwindow *window, GLuint triangleVAO, ShaderProgram errorProgram) {
-    std::optional<ShaderProgram> program = ShaderProgram::createFromSource(orange_tri_vert, orange_tri_frag);
+void gameLoop(GLFWwindow *window, VertexData data, ShaderProgram errorProgram) {
+    std::optional<ShaderProgram> program = ShaderProgram::create_from_source(orange_tri_vert, orange_tri_frag);
     
     GLuint uniformViewportParams;
     if(program){
@@ -60,9 +51,7 @@ void gameLoop(GLFWwindow *window, GLuint triangleVAO, ShaderProgram errorProgram
         }else{
             errorProgram.glUse();
         }
-        glBindVertexArray(triangleVAO);
-
-        glDrawElements(GL_TRIANGLES, 6, GL_UNSIGNED_INT, 0);
+        data.glDraw();
 
         glfwSwapBuffers(window);
     }
@@ -88,32 +77,24 @@ int main() {
 
     glfwSetFramebufferSizeCallback(window, updateFrameBufferSize);
 
-    GLuint triangleVAO;
-    glGenVertexArrays(1, &triangleVAO);
+    std::vector<float> verts = {
+        0.5f,  0.5f, 0.0f,  // top right
+        0.5f, -0.5f, 0.0f,  // bottom right
+        -0.5f, -0.5f, 0.0f,  // bottom left
+        -0.5f,  0.5f, 0.0f   // top left 
+    };
+    // verts.insert(verts.end(), &vertices[0], &vertices[(sizeof(vertices) / sizeof(float))]);
+    std::vector<int> elements = {  // note that we start from 0!
+        0, 1, 3,   // first triangle
+        1, 2, 3    // second triangle
+    }; 
+    // elements.insert(elements.end(), &elements[0], &elements[(sizeof(elements) / sizeof(int))]);
+    std::optional<VertexData> data = VertexData::createFromSource(verts, 3, elements);
 
-    GLuint triangleVBO;
-    glGenBuffers(1, &triangleVBO);
+    std::optional<ShaderProgram> error_shader = ShaderProgram::create_from_source(error_vert, error_frag);
 
-    GLuint triangleEBO;
-    glGenBuffers(1, &triangleEBO);
-
-    glBindVertexArray(triangleVAO);
-    glBindBuffer(GL_ARRAY_BUFFER, triangleVBO);
-    glBufferData(GL_ARRAY_BUFFER, sizeof(vertices), vertices, GL_STATIC_DRAW);
-
-    glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, triangleEBO);
-    glBufferData(GL_ELEMENT_ARRAY_BUFFER, sizeof(indices), indices, GL_STATIC_DRAW);
-
-    glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 3 * sizeof(float), (void *)0);
-    glEnableVertexAttribArray(0);
-
-    GLuint tmp;
-    glGenVertexArrays(1, &tmp);
-    glBindVertexArray(tmp);
-    std::optional<ShaderProgram> errorProgram =
-        ShaderProgram::createFromSource(error_vert, error_frag);
-    if (errorProgram) {
-        gameLoop(window, triangleVAO, *errorProgram);
+    if (data && error_shader) {
+        gameLoop(window, *data, *error_shader);
     }
     glfwDestroyWindow(window);
     glfwTerminate();

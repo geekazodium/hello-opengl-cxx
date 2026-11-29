@@ -57,8 +57,8 @@ std::optional<GLuint> linkShader(GLuint vertex, GLuint fragment){
     return program;
 }
 
-std::optional<ShaderProgram> ShaderProgram::createFromSource(char const *const vertex,
-                                              char const *const fragment) {
+std::optional<ShaderProgram> ShaderProgram::create_from_source(char const * vertex,
+                                              char const * fragment) {
     std::optional<GLuint> vertexShader = compileShader(GL_VERTEX_SHADER,vertex);
 
     std::optional<GLuint> fragmentShader = compileShader(GL_FRAGMENT_SHADER,fragment);
@@ -84,6 +84,6 @@ void ShaderProgram::glUse(){
     glUseProgram(this->handle);
 }
 
-GLuint ShaderProgram::getUniformLocation(char const *const name){
+GLint ShaderProgram::getUniformLocation(char const *const name){
     return glGetUniformLocation(this->handle, name);
 }
