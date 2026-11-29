@@ -38,19 +38,28 @@ void gameLoop(GLFWwindow *window, VertexData data, ShaderProgram errorProgram) {
     if(program){
         uniformViewportParams = program -> getUniformLocation("viewportParams");
     }
+    // std::optional<ShaderProgram> backface = ShaderProgram::create_from_source()
     
     while (!glfwWindowShouldClose(window)) {
         glfwPollEvents();
         update(window);
         glClearColor(.1, .3, .4, 1);
+        glClearDepth(1);
         glClear(GL_DEPTH_BUFFER_BIT | GL_COLOR_BUFFER_BIT);
 
+        glEnable(GL_DEPTH_TEST);
+        glEnable(GL_CULL_FACE);
+        glDepthFunc(GL_LEQUAL);
+        glCullFace(GL_FRONT);
+        
         if(program){
             program -> glUse();
             glUniform4f(uniformViewportParams, windowWidth, windowHeight, 1. / windowWidth,1. / windowHeight);
         }else{
             errorProgram.glUse();
         }
+        data.glDraw();
+        errorProgram.glUse();
         data.glDraw();
 
         glfwSwapBuffers(window);
@@ -78,10 +87,10 @@ int main() {
     glfwSetFramebufferSizeCallback(window, updateFrameBufferSize);
 
     std::vector<float> verts = {
-        0.5f,  0.5f, 0.0f,  // top right
-        0.5f, -0.5f, 0.0f,  // bottom right
-        -0.5f, -0.5f, 0.0f,  // bottom left
-        -0.5f,  0.5f, 0.0f   // top left 
+        0.5f,  0.5f, .5f,  // top right
+        0.5f, -0.5f, .5f,  // bottom right
+        -0.5f, -0.5f, .5f,  // bottom left
+        -0.5f,  0.5f, .5f   // top left 
     };
     // verts.insert(verts.end(), &vertices[0], &vertices[(sizeof(vertices) / sizeof(float))]);
     std::vector<int> elements = {  // note that we start from 0!
