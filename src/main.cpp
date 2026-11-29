@@ -10,6 +10,8 @@
 
 #include "shaders/orange_tri_frag.gen.hpp"
 #include "shaders/orange_tri_vert.gen.hpp"
+#include "shaders/error_frag.gen.hpp"
+#include "shaders/error_vert.gen.hpp"
 
 static const float vertices[] = {
     -0.5f, -0.5f, 0.0f,
@@ -17,22 +19,50 @@ static const float vertices[] = {
      0.0f,  0.5f, 0.0f
 };
 
-void processWindow(GLFWwindow* window){
+
+static volatile int windowWidth = 600;
+static volatile int windowHeight = 600;
+
+void update(GLFWwindow* window){
     if(glfwGetKey(window, GLFW_KEY_ESCAPE) == GLFW_PRESS){
         glfwSetWindowShouldClose(window, true);
     }
 }
-
-static volatile int windowWidth = 600;
-static volatile int windowHeight = 600;
 
 void updateFrameBufferSize(GLFWwindow* window, int width, int height){
     glViewport(0, 0, width, height);
     windowWidth = width;
     windowHeight = height;
 }
-int main()
-{
+
+void gameLoop(GLFWwindow *window, GLuint triangleVAO, ShaderProgram errorProgram) {
+    std::optional<ShaderProgram> program = ShaderProgram::createFromSource(orange_tri_vert, orange_tri_frag);
+    
+    GLuint uniformViewportParams;
+    if(program){
+        uniformViewportParams = program -> getUniformLocation("viewportParams");
+    }
+    
+    while (!glfwWindowShouldClose(window)) {
+        glfwPollEvents();
+        update(window);
+        glClearColor(.1, .3, .4, 1);
+        glClear(GL_DEPTH_BUFFER_BIT | GL_COLOR_BUFFER_BIT);
+
+        if(program){
+            program -> glUse();
+            glUniform4f(uniformViewportParams, windowWidth, windowHeight, 1. / windowWidth,1. / windowHeight);
+        }else{
+            errorProgram.glUse();
+        }
+        glBindVertexArray(triangleVAO);
+
+        glDrawArrays(GL_TRIANGLES, 0, 3);
+
+        glfwSwapBuffers(window);
+    }
+}
+int main() {
     glfwInit();
     glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR, 3);
     glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, 3);
@@ -40,9 +70,10 @@ int main()
     #ifdef __APPLE__
     glfwWindowHint(GLFW_OPENGL_FORWARD_COMPAT, GL_TRUE);
     #endif
-    GLFWwindow* window = glfwCreateWindow(windowWidth, windowHeight, "what", NULL, NULL);
+    GLFWwindow *window =
+        glfwCreateWindow(windowWidth, windowHeight, "what", NULL, NULL);
 
-    if(window == NULL){
+    if (window == NULL) {
         std::cout << "failed to initialize window" << std::endl;
         glfwTerminate();
         return 1;
@@ -54,7 +85,7 @@ int main()
 
     GLuint triangleVAO;
     glGenVertexArrays(1, &triangleVAO);
-    
+
     GLuint triangleVBO;
     glGenBuffers(1, &triangleVBO);
 
@@ -62,28 +93,13 @@ int main()
     glBindBuffer(GL_ARRAY_BUFFER, triangleVBO);
     glBufferData(GL_ARRAY_BUFFER, sizeof(vertices), vertices, GL_STATIC_DRAW);
 
-    glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 3 * sizeof(float), (void*)0);
-    glEnableVertexAttribArray(0); 
+    glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 3 * sizeof(float), (void *)0);
+    glEnableVertexAttribArray(0);
 
-    std::optional<ShaderProgram> program = ShaderProgram::createFromSource(orange_tri_vert, orange_tri_frag);
-    if(program){
-        GLuint v = (*program).getUniformLocation("viewportParams");
-
-        while(!glfwWindowShouldClose(window)){
-            processWindow(window);
-
-            glClearColor(.1, .3, .4, 1);
-            glClear(GL_DEPTH_BUFFER_BIT | GL_COLOR_BUFFER_BIT);
-            
-            (*program).glUse();
-            glUniform4f(v,windowWidth,windowHeight, 1./windowWidth, 1./windowHeight);
-            glBindVertexArray(triangleVAO);
-
-            glDrawArrays(GL_TRIANGLES, 0, 3);
-
-            glfwSwapBuffers(window);
-            glfwPollEvents();
-        }
+    std::optional<ShaderProgram> errorProgram =
+        ShaderProgram::createFromSource(error_vert, error_frag);
+    if (errorProgram) {
+        gameLoop(window, triangleVAO, *errorProgram);
     }
     glfwDestroyWindow(window);
     glfwTerminate();

@@ -5,10 +5,17 @@
 #include <iostream>
 #include <optional>
 
-void printCompileInfoLog(GLuint shader){
+void printCompileInfoLog(GLuint shader, GLenum shadertype){
     char infoLog[512];
     glGetShaderInfoLog(shader, 512, NULL, infoLog);
-    std::cout << "ERROR::SHADER::VERTEX::COMPILATION_FAILED\n"
+    std::cout << "ERROR::SHADER::";
+    if(shadertype == GL_FRAGMENT_SHADER){
+        std::cout << "FRAGMENT";
+    }
+    if(shadertype == GL_VERTEX_SHADER){
+        std::cout << "VERTEX";
+    }
+    std::cout << "::COMPILATION_FAILED\n"
             << infoLog << std::endl;
 }
 
@@ -27,7 +34,7 @@ std::optional<GLuint> compileShader(GLenum type, char const *const src){
     int success;
     glGetShaderiv(shader, GL_COMPILE_STATUS, &success);
     if (!success) {
-        printCompileInfoLog(shader);
+        printCompileInfoLog(shader, type);
         glDeleteShader(shader);
         return std::nullopt;
     }
