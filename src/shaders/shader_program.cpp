@@ -1,4 +1,4 @@
-#include "shader.h"
+#include "shader_program.h"
 #include <GL/gl.h>
 #include <GL/glext.h>
 #include <cstddef>

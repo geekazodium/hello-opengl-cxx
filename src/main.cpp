@@ -12,13 +12,8 @@
 
 #include "shaders/shader_list.h"
 
-// #include "shaders/error_frag.gen.hpp"
-// #include "shaders/error_vert.gen.hpp"
-// #include "shaders/orange_tri_frag.gen.hpp"
-// #include "shaders/orange_tri_vert.gen.hpp"
-
-static volatile int windowWidth = 600;
-static volatile int windowHeight = 600;
+volatile int windowWidth = 600;
+volatile int windowHeight = 600;
 
 void update(GLFWwindow* window){
     if(glfwGetKey(window, GLFW_KEY_ESCAPE) == GLFW_PRESS){
@@ -33,14 +28,6 @@ void updateFrameBufferSize(GLFWwindow* window, int width, int height){
 }
 
 void gameLoop(GLFWwindow *window, VertexData data) {
-    // std::optional<ShaderProgram> program = ShaderProgram::create_from_source(orange_tri_vert, orange_tri_frag);
-    
-    // GLuint uniformViewportParams;
-    // if(program){
-    //     uniformViewportParams = program -> getUniformLocation("viewportParams");
-    // }
-    // // std::optional<ShaderProgram> backface = ShaderProgram::create_from_source()
-    
     while (!glfwWindowShouldClose(window)) {
         glfwPollEvents();
         update(window);
