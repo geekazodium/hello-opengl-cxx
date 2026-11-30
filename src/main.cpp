@@ -5,16 +5,17 @@
 #include <GL/gl.h>
 #include <GL/glext.h>
 #include <GLFW/glfw3.h>
-#include "shaders/shader.h"
 #include <cstddef>
 #include <iostream>
 
 #include "vertex_data.h"
 
-#include "shaders/error_frag.gen.hpp"
-#include "shaders/error_vert.gen.hpp"
-#include "shaders/orange_tri_frag.gen.hpp"
-#include "shaders/orange_tri_vert.gen.hpp"
+#include "shaders/shader_list.h"
+
+// #include "shaders/error_frag.gen.hpp"
+// #include "shaders/error_vert.gen.hpp"
+// #include "shaders/orange_tri_frag.gen.hpp"
+// #include "shaders/orange_tri_vert.gen.hpp"
 
 static volatile int windowWidth = 600;
 static volatile int windowHeight = 600;
@@ -31,14 +32,14 @@ void updateFrameBufferSize(GLFWwindow* window, int width, int height){
     windowHeight = height;
 }
 
-void gameLoop(GLFWwindow *window, VertexData data, ShaderProgram errorProgram) {
-    std::optional<ShaderProgram> program = ShaderProgram::create_from_source(orange_tri_vert, orange_tri_frag);
+void gameLoop(GLFWwindow *window, VertexData data) {
+    // std::optional<ShaderProgram> program = ShaderProgram::create_from_source(orange_tri_vert, orange_tri_frag);
     
-    GLuint uniformViewportParams;
-    if(program){
-        uniformViewportParams = program -> getUniformLocation("viewportParams");
-    }
-    // std::optional<ShaderProgram> backface = ShaderProgram::create_from_source()
+    // GLuint uniformViewportParams;
+    // if(program){
+    //     uniformViewportParams = program -> getUniformLocation("viewportParams");
+    // }
+    // // std::optional<ShaderProgram> backface = ShaderProgram::create_from_source()
     
     while (!glfwWindowShouldClose(window)) {
         glfwPollEvents();
@@ -51,15 +52,14 @@ void gameLoop(GLFWwindow *window, VertexData data, ShaderProgram errorProgram) {
         glEnable(GL_CULL_FACE);
         glDepthFunc(GL_LEQUAL);
         glCullFace(GL_FRONT);
+
+        auto program = ShaderList::get_instance()->get_program(0);
+        program->glUse();
+        GLint uniformViewportParams = program->getUniformLocation("viewportParams");
+        glUniform4f(uniformViewportParams, windowWidth, windowHeight, 1. / windowWidth,1. / windowHeight);
         
-        if(program){
-            program -> glUse();
-            glUniform4f(uniformViewportParams, windowWidth, windowHeight, 1. / windowWidth,1. / windowHeight);
-        }else{
-            errorProgram.glUse();
-        }
         data.glDraw();
-        errorProgram.glUse();
+        ShaderList::get_instance()->get_program(-1) -> glUse();
         data.glDraw();
 
         glfwSwapBuffers(window);
@@ -100,10 +100,8 @@ int main() {
     // elements.insert(elements.end(), &elements[0], &elements[(sizeof(elements) / sizeof(int))]);
     std::optional<VertexData> data = VertexData::createFromSource(verts, 3, elements);
 
-    std::optional<ShaderProgram> error_shader = ShaderProgram::create_from_source(error_vert, error_frag);
-
-    if (data && error_shader) {
-        gameLoop(window, *data, *error_shader);
+    if (data) {
+        gameLoop(window, *data);
     }
     glfwDestroyWindow(window);
     glfwTerminate();
