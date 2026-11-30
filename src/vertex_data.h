@@ -18,7 +18,8 @@ struct VertexData final{
     };
 
     public:
-    static std::optional<VertexData> createFromSource(std::vector<float> vertexData, int vertexSize, std::vector<int> indicies);
+    // static std::optional<VertexData> create_from_vtx_elem(std::vector<float> vertexData, int vertexSize, std::vector<int> indicies);
+    static std::optional<VertexData> create_from_vtx_uv(std::vector<float> vertexData);
 
     void glDraw();
 };

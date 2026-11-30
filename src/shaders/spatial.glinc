@@ -1,0 +1,7 @@
+uniform mat4 matObjectToWorld;
+uniform mat4 matWorldToCamera;
+uniform mat4 matCameraToClip;
+
+vec4 ObjectToClip(vec3 pos){
+    return matCameraToClip * matWorldToCamera * matObjectToWorld * vec4(pos, 1f);
+}

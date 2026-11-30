@@ -1,3 +1,11 @@
+#include <glm/common.hpp>
+#include <glm/ext/matrix_clip_space.hpp>
+#include <glm/ext/matrix_float4x4.hpp>
+#include <glm/ext/matrix_projection.hpp>
+#include <glm/ext/matrix_transform.hpp>
+#include <glm/ext/vector_float3.hpp>
+#include <glm/fwd.hpp>
+#include <glm/trigonometric.hpp>
 #include <optional>
 #include <vector>
 #define GL_GLEXT_PROTOTYPES 1
@@ -8,17 +16,56 @@
 #include <cstddef>
 #include <iostream>
 
+#include <glm/glm.hpp>
+#include <glm/matrix.hpp>
+#include <glm/gtc/type_ptr.hpp>
+// #include <glm/gtc.hpp>
 #include "vertex_data.h"
 
 #include "shaders/shader_list.h"
 
-volatile int windowWidth = 600;
-volatile int windowHeight = 600;
+volatile int windowWidth = 1200;
+volatile int windowHeight = 1000;
 
-void update(GLFWwindow* window){
+
+float pitch = 0;
+float yaw = 0;
+
+float prev_x = 0;
+float prev_y = 0;
+double lastTime = 0;
+
+void update(GLFWwindow* window, glm::vec3* cameraPos){
     if(glfwGetKey(window, GLFW_KEY_ESCAPE) == GLFW_PRESS){
         glfwSetWindowShouldClose(window, true);
     }
+
+    double time = glfwGetTime();
+    double deltaTime = time - lastTime;
+    lastTime = time;
+
+    glm::vec3 inputDir = glm::vec3(0,0,0);
+    if(glfwGetKey(window, GLFW_KEY_W) == GLFW_PRESS){
+        inputDir.z -= 1; 
+    }
+    if(glfwGetKey(window, GLFW_KEY_S) == GLFW_PRESS){
+        inputDir.z += 1; 
+    }
+    if(glfwGetKey(window, GLFW_KEY_D) == GLFW_PRESS){
+        inputDir.x += 1; 
+    }
+    if(glfwGetKey(window, GLFW_KEY_A) == GLFW_PRESS){
+        inputDir.x -= 1; 
+    }
+    if(glfwGetKey(window, GLFW_KEY_E) == GLFW_PRESS){
+        inputDir.y += 1; 
+    }
+    if(glfwGetKey(window, GLFW_KEY_Q) == GLFW_PRESS){
+        inputDir.y -= 1; 
+    }
+    glm::quat rotate = glm::quat(glm::vec3(pitch, yaw, 0));
+    inputDir = rotate * inputDir;
+    *cameraPos += inputDir * (float)deltaTime;
 }
 
 void updateFrameBufferSize(GLFWwindow* window, int width, int height){
@@ -27,26 +74,64 @@ void updateFrameBufferSize(GLFWwindow* window, int width, int height){
     windowHeight = height;
 }
 
+#define PI (glm::pi<float>())
+
+void mouse_callback(GLFWwindow* window, double xpos, double ypos){
+    float dx, dy;
+    dx = xpos - prev_x;
+    dy = ypos - prev_y;
+    prev_x = xpos;
+    prev_y = ypos;
+    pitch -= dy * .002;
+    pitch = glm::clamp(pitch,-PI * .5f, PI * .5f);
+    yaw -= dx * .002;
+}
+
 void gameLoop(GLFWwindow *window, VertexData data) {
+    glm::vec3 cameraPos = glm::vec3(0,0,4);
+
+    glfwSetInputMode(window, GLFW_CURSOR, GLFW_CURSOR_DISABLED);
+    glfwSetCursorPosCallback(window, mouse_callback);
     while (!glfwWindowShouldClose(window)) {
         glfwPollEvents();
-        update(window);
+        update(window, &cameraPos);
         glClearColor(.1, .3, .4, 1);
         glClearDepth(1);
         glClear(GL_DEPTH_BUFFER_BIT | GL_COLOR_BUFFER_BIT);
 
         glEnable(GL_DEPTH_TEST);
-        glEnable(GL_CULL_FACE);
+        // glEnable(GL_CULL_FACE);
         glDepthFunc(GL_LEQUAL);
         glCullFace(GL_FRONT);
+        glm::mat4 obj2world = glm::mat4(
+            1,0,0,0,
+            0,1,0,0,
+            0,0,1,0,
+            0,0,0,1///sin(glfwGetTime()),1
+        );
+        glm::mat4 world2camera = glm::mat4(
+            1,0,0,0,
+            0,1,0,0,
+            0,0,1,0,
+            -cameraPos.x, -cameraPos.y, -cameraPos.z,1
+        );
+        glm::quat rotation = glm::quat(glm::vec3(-pitch, 0, 0)) * glm::quat(glm::vec3(0, -yaw, 0));
+        
+        world2camera = glm::mat4(rotation) * world2camera;
+        glm::mat4 camera2clip = 
+        glm::perspective(glm::radians(90.0f), (float)windowWidth / (float)windowHeight, 0.1f, 1000.0f);
 
         auto program = ShaderList::get_instance()->get_program(0);
         program->glUse();
         GLint uniformViewportParams = program->getUniformLocation("viewportParams");
         glUniform4f(uniformViewportParams, windowWidth, windowHeight, 1. / windowWidth,1. / windowHeight);
-        
-        data.glDraw();
-        ShaderList::get_instance()->get_program(-1) -> glUse();
+        GLint uniformObjWorld = program -> getUniformLocation("matObjectToWorld");
+        GLint uniformWorldCamera = program -> getUniformLocation("matWorldToCamera");
+        GLint uniformCameraClip = program -> getUniformLocation("matCameraToClip");
+        glUniformMatrix4fv(uniformObjWorld, 1, GL_FALSE, glm::value_ptr(obj2world));
+        glUniformMatrix4fv(uniformWorldCamera, 1, GL_FALSE, glm::value_ptr(world2camera));
+        glUniformMatrix4fv(uniformCameraClip, 1, GL_FALSE, glm::value_ptr(camera2clip));
+
         data.glDraw();
 
         glfwSwapBuffers(window);
@@ -74,18 +159,55 @@ int main() {
     glfwSetFramebufferSizeCallback(window, updateFrameBufferSize);
 
     std::vector<float> verts = {
-        0.5f,  0.5f, .5f,  // top right
-        0.5f, -0.5f, .5f,  // bottom right
-        -0.5f, -0.5f, .5f,  // bottom left
-        -0.5f,  0.5f, .5f   // top left 
+        -0.5f, -0.5f, -0.5f,  0.0f, 0.0f,
+         0.5f, -0.5f, -0.5f,  1.0f, 0.0f,
+         0.5f,  0.5f, -0.5f,  1.0f, 1.0f,
+         0.5f,  0.5f, -0.5f,  1.0f, 1.0f,
+        -0.5f,  0.5f, -0.5f,  0.0f, 1.0f,
+        -0.5f, -0.5f, -0.5f,  0.0f, 0.0f,
+
+        -0.5f, -0.5f,  0.5f,  0.0f, 0.0f,
+         0.5f, -0.5f,  0.5f,  1.0f, 0.0f,
+         0.5f,  0.5f,  0.5f,  1.0f, 1.0f,
+         0.5f,  0.5f,  0.5f,  1.0f, 1.0f,
+        -0.5f,  0.5f,  0.5f,  0.0f, 1.0f,
+        -0.5f, -0.5f,  0.5f,  0.0f, 0.0f,
+
+        -0.5f,  0.5f,  0.5f,  1.0f, 0.0f,
+        -0.5f,  0.5f, -0.5f,  1.0f, 1.0f,
+        -0.5f, -0.5f, -0.5f,  0.0f, 1.0f,
+        -0.5f, -0.5f, -0.5f,  0.0f, 1.0f,
+        -0.5f, -0.5f,  0.5f,  0.0f, 0.0f,
+        -0.5f,  0.5f,  0.5f,  1.0f, 0.0f,
+
+         0.5f,  0.5f,  0.5f,  1.0f, 0.0f,
+         0.5f,  0.5f, -0.5f,  1.0f, 1.0f,
+         0.5f, -0.5f, -0.5f,  0.0f, 1.0f,
+         0.5f, -0.5f, -0.5f,  0.0f, 1.0f,
+         0.5f, -0.5f,  0.5f,  0.0f, 0.0f,
+         0.5f,  0.5f,  0.5f,  1.0f, 0.0f,
+
+        -0.5f, -0.5f, -0.5f,  0.0f, 1.0f,
+         0.5f, -0.5f, -0.5f,  1.0f, 1.0f,
+         0.5f, -0.5f,  0.5f,  1.0f, 0.0f,
+         0.5f, -0.5f,  0.5f,  1.0f, 0.0f,
+        -0.5f, -0.5f,  0.5f,  0.0f, 0.0f,
+        -0.5f, -0.5f, -0.5f,  0.0f, 1.0f,
+
+        -0.5f,  0.5f, -0.5f,  0.0f, 1.0f,
+         0.5f,  0.5f, -0.5f,  1.0f, 1.0f,
+         0.5f,  0.5f,  0.5f,  1.0f, 0.0f,
+         0.5f,  0.5f,  0.5f,  1.0f, 0.0f,
+        -0.5f,  0.5f,  0.5f,  0.0f, 0.0f,
+        -0.5f,  0.5f, -0.5f,  0.0f, 1.0f
     };
     // verts.insert(verts.end(), &vertices[0], &vertices[(sizeof(vertices) / sizeof(float))]);
-    std::vector<int> elements = {  // note that we start from 0!
-        0, 1, 3,   // first triangle
-        1, 2, 3    // second triangle
-    }; 
+    // std::vector<int> elements = {  // note that we start from 0!
+    //     0, 1, 3,   // first triangle
+    //     1, 2, 3    // second triangle
+    // }; 
     // elements.insert(elements.end(), &elements[0], &elements[(sizeof(elements) / sizeof(int))]);
-    std::optional<VertexData> data = VertexData::createFromSource(verts, 3, elements);
+    std::optional<VertexData> data = VertexData::create_from_vtx_uv(verts);
 
     if (data) {
         gameLoop(window, *data);
