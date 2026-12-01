@@ -21,12 +21,11 @@
 #include <glm/gtc/type_ptr.hpp>
 // #include <glm/gtc.hpp>
 #include "vertex_data.h"
-
+#include "input/input.hpp"
 #include "shaders/shader_list.h"
 
-volatile int windowWidth = 1200;
-volatile int windowHeight = 1000;
-
+int windowWidth = 1200;
+int windowHeight = 1000;
 
 float pitch = 0;
 float yaw = 0;
@@ -175,6 +174,8 @@ int main() {
 
     glfwSetFramebufferSizeCallback(window, updateFrameBufferSize);
 
+    Input::init_instance();
+    Input::get_instance();
     std::vector<float> verts = {
         -0.5f, -0.5f, -0.5f,  0.0f, 0.0f,
          0.5f, -0.5f, -0.5f,  1.0f, 0.0f,
@@ -218,12 +219,6 @@ int main() {
         -0.5f,  0.5f,  0.5f,  0.0f, 0.0f,
         -0.5f,  0.5f, -0.5f,  0.0f, 1.0f
     };
-    // verts.insert(verts.end(), &vertices[0], &vertices[(sizeof(vertices) / sizeof(float))]);
-    // std::vector<int> elements = {  // note that we start from 0!
-    //     0, 1, 3,   // first triangle
-    //     1, 2, 3    // second triangle
-    // }; 
-    // elements.insert(elements.end(), &elements[0], &elements[(sizeof(elements) / sizeof(int))]);
     std::optional<VertexData> data = VertexData::create_from_vtx_uv(verts);
 
     if (data) {
