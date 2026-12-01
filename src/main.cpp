@@ -36,8 +36,26 @@ float prev_y = 0;
 double lastTime = 0;
 
 void update(GLFWwindow* window, glm::vec3* cameraPos){
+    static bool focused;
+    static bool lastPressedESC;
     if(glfwGetKey(window, GLFW_KEY_ESCAPE) == GLFW_PRESS){
-        glfwSetWindowShouldClose(window, true);
+        if(!lastPressedESC){
+            if(focused){
+                focused = false;
+                glfwSetInputMode(window, GLFW_CURSOR, GLFW_CURSOR_NORMAL);
+            }else{
+                glfwSetWindowShouldClose(window, true);
+            }
+            lastPressedESC = true;
+        }
+    }else{
+        lastPressedESC = false;
+    }
+    if(glfwGetMouseButton(window, GLFW_MOUSE_BUTTON_1) == GLFW_PRESS){
+        if(!focused){
+            focused = true;
+            glfwSetInputMode(window, GLFW_CURSOR, GLFW_CURSOR_DISABLED);
+        }
     }
 
     double time = glfwGetTime();
@@ -90,7 +108,6 @@ void mouse_callback(GLFWwindow* window, double xpos, double ypos){
 void gameLoop(GLFWwindow *window, VertexData data) {
     glm::vec3 cameraPos = glm::vec3(0,0,4);
 
-    glfwSetInputMode(window, GLFW_CURSOR, GLFW_CURSOR_DISABLED);
     glfwSetCursorPosCallback(window, mouse_callback);
     while (!glfwWindowShouldClose(window)) {
         glfwPollEvents();
