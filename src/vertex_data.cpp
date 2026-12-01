@@ -5,7 +5,7 @@
 #include <GL/gl.h>
 #include <GL/glext.h>
 #include <GLFW/glfw3.h>
-#include "vertex_data.h"
+#include "vertex_data.hpp"
 
 // std::optional<VertexData> VertexData::create_from_vtx_elem(std::vector<float> vertexData, int vertexSize, std::vector<int> indicies){
 //     if(vertexData.size() % vertexSize != 0){
