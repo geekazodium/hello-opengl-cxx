@@ -7,15 +7,17 @@
 #include <glm/ext/vector_float2_precision.hpp>
 #include <iostream>
 
-Input* instance_ptr = nullptr;
+namespace InputInstance{
+    Input* ptr = nullptr;
+}
 
 void Input::init_instance(GLFWwindow* window){
-    instance_ptr = new Input(window);
+    InputInstance::ptr = new Input(window);
     glfwSetCursorPosCallback(window, Input::mouse_callback);
 }
 
 void Input::uninit_instance(){
-    delete instance_ptr;
+    delete InputInstance::ptr;
 }
 
 Input::Input(GLFWwindow* window): last_mouse_pos(0),mouse_pos(0),window(window){
@@ -23,24 +25,24 @@ Input::Input(GLFWwindow* window): last_mouse_pos(0),mouse_pos(0),window(window){
 }
 
 void Input::mouse_callback(GLFWwindow* window, double xpos, double ypos){
-    if(!instance_ptr){
+    if(!InputInstance::ptr){
         return;
     }
-    instance_ptr -> mouse_pos = glm::highp_vec2(xpos, ypos);
+    InputInstance::ptr -> mouse_pos = glm::highp_vec2(xpos, ypos);
 }
 
 void Input::poll(){
-    if(!instance_ptr){
+    if(!InputInstance::ptr){
         return;
     }
-    instance_ptr -> last_mouse_pos = instance_ptr -> mouse_pos;
+    InputInstance::ptr -> last_mouse_pos = InputInstance::ptr -> mouse_pos;
     glfwPollEvents();
 
 }
 
 glm::highp_vec2 Input::get_delta_mouse(){
-    if(!instance_ptr){
+    if(!InputInstance::ptr){
         return glm::highp_vec2(0);
     }
-    return instance_ptr -> mouse_pos - instance_ptr -> last_mouse_pos;
+    return InputInstance::ptr -> mouse_pos - InputInstance::ptr -> last_mouse_pos;
 }

@@ -29,6 +29,28 @@ ShaderList* ShaderList::get_instance(){
                 programs.push_back(program.value());
             }
         }
+        {
+            #include "outline_frag.gen.hpp"
+            #include "outline_vert.gen.hpp"
+            std::optional<ShaderProgram> program = ShaderProgram::create_from_source(
+                outline_vert,
+                outline_frag
+            );
+            if(program){
+                programs.push_back(program.value());
+            }
+        }
+        {
+            #include "postprocess_frag.gen.hpp"
+            #include "postprocess_vert.gen.hpp"
+            std::optional<ShaderProgram> program = ShaderProgram::create_from_source(
+                postprocess_vert,
+                postprocess_frag
+            );
+            if(program){
+                programs.push_back(program.value());
+            }
+        }
         if(error_program){
             instance = new ShaderList(error_program.value(), programs);
         }

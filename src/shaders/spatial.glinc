@@ -2,6 +2,22 @@ uniform mat4 matObjectToWorld;
 uniform mat4 matWorldToCamera;
 uniform mat4 matCameraToClip;
 
+vec4 ObjectToWorld(vec3 pos){
+    return matObjectToWorld * vec4(pos, 1f);
+}
+
+vec4 WorldToClip(vec4 pos){
+    return matCameraToClip * matWorldToCamera * pos;
+}
+
 vec4 ObjectToClip(vec3 pos){
-    return matCameraToClip * matWorldToCamera * matObjectToWorld * vec4(pos, 1f);
+    return WorldToClip(ObjectToWorld(pos));
+}
+
+vec3 ObjectToWorldNormal(vec3 normal){
+    return mat3(matObjectToWorld) * normal;
+}
+
+vec3 WorldToCameraNormal(vec3 normal){
+    return mat3(matWorldToCamera) * normal;
 }

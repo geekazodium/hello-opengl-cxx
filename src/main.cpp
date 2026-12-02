@@ -31,6 +31,12 @@
 int windowWidth = 1200;
 int windowHeight = 1000;
 
+GLuint renderOutlineTex;
+GLuint depthBufferObject;
+GLuint outlineFrameBuffer;
+GLuint renderAlbedoTex;
+GLuint albedoFrameBuffer;
+
 glm::highp_vec2 yaw_pitch = glm::highp_vec2(0,0);
 
 glm::vec3 cameraPos = glm::vec3(0,0,4);
@@ -88,10 +94,73 @@ void update(GLFWwindow* window, glm::vec3* cameraPos){
     *cameraPos += inputDir * (float)deltaTime;
 }
 
-void updateFrameBufferSize(GLFWwindow* window, int width, int height){
+void update_rendertex_sizes() {
+    glGenTextures(1, &renderOutlineTex);
+    glBindTexture(GL_TEXTURE_2D, renderOutlineTex);
+
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGB, windowWidth, windowHeight, 0, GL_RGB,
+                GL_UNSIGNED_BYTE, 0);
+
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+
+    // GLuint rbo;
+    glGenRenderbuffers(1, &depthBufferObject);
+
+    glBindRenderbuffer(GL_RENDERBUFFER, depthBufferObject);
+
+    glRenderbufferStorage(GL_RENDERBUFFER, GL_DEPTH24_STENCIL8, windowWidth,
+                            windowHeight);
+
+    // GLuint outlineFrameBuffer;
+    glGenFramebuffers(1, &outlineFrameBuffer);
+    glBindFramebuffer(GL_FRAMEBUFFER, outlineFrameBuffer);
+
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D,
+                            renderOutlineTex, 0);
+
+    glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_STENCIL_ATTACHMENT,
+                                GL_RENDERBUFFER, depthBufferObject);
+
+    // GLuint renderAlbedoTex;
+    glGenTextures(1, &renderAlbedoTex);
+    glBindTexture(GL_TEXTURE_2D, renderAlbedoTex);
+
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGB, windowWidth, windowHeight, 0, GL_RGB,
+                GL_UNSIGNED_BYTE, 0);
+
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+
+    // GLuint albedoFrameBuffer;
+    glGenFramebuffers(1, &albedoFrameBuffer);
+    glBindFramebuffer(GL_FRAMEBUFFER, albedoFrameBuffer);
+
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D,
+                            renderAlbedoTex, 0);
+
+    glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_STENCIL_ATTACHMENT,
+                                GL_RENDERBUFFER, depthBufferObject);
+}
+
+void delete_rendertex() {
+    glDeleteFramebuffers(1, &albedoFrameBuffer);
+    glDeleteFramebuffers(1, &outlineFrameBuffer);
+    glDeleteRenderbuffers(1, &depthBufferObject);
+    glDeleteTextures(1, &renderAlbedoTex);
+    glDeleteTextures(1, &renderOutlineTex);
+}
+
+void updateFrameBufferSize(GLFWwindow *window, int width, int height) {
     glViewport(0, 0, width, height);
     windowWidth = width;
     windowHeight = height;
+    delete_rendertex();
+    update_rendertex_sizes();
 }
 
 void setup_camera(glm::mat4* world2camera, glm::mat4* camera2clip){
@@ -116,55 +185,105 @@ void setup_camera(glm::mat4* world2camera, glm::mat4* camera2clip){
 
 #define PI (glm::pi<float>())
 
-void gameLoop(GLFWwindow *window, VertexData* data) {
+void gameLoop(GLFWwindow *window, VertexData *cubeData, VertexData *quadData) {
+
+    update_rendertex_sizes();
 
     while (!glfwWindowShouldClose(window)) {
         Input::poll();
         update(window, &cameraPos);
-        
+
         glm::mat4 world2camera, camera2clip;
         yaw_pitch.y -= Input::get_delta_mouse().y * .002;
-        yaw_pitch.y = glm::clamp(yaw_pitch.y,-PI * .5f, PI * .5f);
+        yaw_pitch.y = glm::clamp(yaw_pitch.y, -PI * .5f, PI * .5f);
         yaw_pitch.x -= Input::get_delta_mouse().x * .002;
         setup_camera(&world2camera, &camera2clip);
-        
+
+        glBindFramebuffer(GL_FRAMEBUFFER, albedoFrameBuffer);
         glClearColor(.1, .3, .4, 1);
         glClearDepth(1);
         glClear(GL_DEPTH_BUFFER_BIT | GL_COLOR_BUFFER_BIT);
 
+        glDisable(GL_BLEND);
         glEnable(GL_DEPTH_TEST);
         glDepthFunc(GL_LEQUAL);
         glEnable(GL_CULL_FACE);
         glCullFace(GL_BACK);
-        glm::mat4 obj2world = glm::mat4(
-            1,0,0,0,
-            0,1,0,0,
-            0,0,1,0,
-            0,0,sin(glfwGetTime()),1
-        );
+        glm::mat4 obj2world = glm::mat4(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0,
+                                        sin(glfwGetTime()), 1);
 
-        
-        auto program = ShaderList::get_instance() ->get_program(0);
+        auto program = ShaderList::get_instance()->get_program(0);
         program->glUse();
         GLint uniformViewportParams = program->getUniformLocation("viewportParams");
-        glUniform4f(uniformViewportParams, windowWidth, windowHeight, 1. / windowWidth,1. / windowHeight);
-        GLint uniformObjWorld = program -> getUniformLocation("matObjectToWorld");
-        GLint uniformWorldCamera = program -> getUniformLocation("matWorldToCamera");
-        GLint uniformCameraClip = program -> getUniformLocation("matCameraToClip");
+        glUniform4f(uniformViewportParams, windowWidth, windowHeight,
+                    1. / windowWidth, 1. / windowHeight);
+        GLint uniformObjWorld = program->getUniformLocation("matObjectToWorld");
+        GLint uniformWorldCamera = program->getUniformLocation("matWorldToCamera");
+        GLint uniformCameraClip = program->getUniformLocation("matCameraToClip");
         glUniformMatrix4fv(uniformObjWorld, 1, GL_FALSE, glm::value_ptr(obj2world));
-        glUniformMatrix4fv(uniformWorldCamera, 1, GL_FALSE, glm::value_ptr(world2camera));
-        glUniformMatrix4fv(uniformCameraClip, 1, GL_FALSE, glm::value_ptr(camera2clip));
+        glUniformMatrix4fv(uniformWorldCamera, 1, GL_FALSE,
+                            glm::value_ptr(world2camera));
+        glUniformMatrix4fv(uniformCameraClip, 1, GL_FALSE,
+                            glm::value_ptr(camera2clip));
 
-        data->glDraw();
+        cubeData->glDraw();
 
-        glm::mat4 mat = glm::mat4(15);
-        mat[3].w = 1.0f;
+        glBindFramebuffer(GL_FRAMEBUFFER, outlineFrameBuffer);
 
-        glUniformMatrix4fv(uniformObjWorld, 1, GL_FALSE, glm::value_ptr(mat));
+        glClearColor(1, 1, 1, 0);
+        glClear(GL_COLOR_BUFFER_BIT);
+
+        program = ShaderList::get_instance()->get_program(1);
+        program->glUse();
+        uniformViewportParams = program->getUniformLocation("viewportParams");
+        glUniform4f(uniformViewportParams, windowWidth, windowHeight,
+                    1. / windowWidth, 1. / windowHeight);
+        uniformObjWorld = program->getUniformLocation("matObjectToWorld");
+        uniformWorldCamera = program->getUniformLocation("matWorldToCamera");
+        uniformCameraClip = program->getUniformLocation("matCameraToClip");
+        glUniformMatrix4fv(uniformObjWorld, 1, GL_FALSE, glm::value_ptr(obj2world));
+        glUniformMatrix4fv(uniformWorldCamera, 1, GL_FALSE,
+                            glm::value_ptr(world2camera));
+        glUniformMatrix4fv(uniformCameraClip, 1, GL_FALSE,
+                            glm::value_ptr(camera2clip));
+
+        // glUniformMatrix4fv(uniformObjWorld, 1, GL_FALSE, glm::value_ptr(mat));
 
         glCullFace(GL_FRONT);
 
-        data->glDraw();
+        cubeData->glDraw();
+
+        glBindFramebuffer(GL_FRAMEBUFFER, 0);
+
+        glDisable(GL_CULL_FACE);
+        glDisable(GL_DEPTH_TEST);
+        // glEnable(GL_BLEND);
+        // glBlendFunc(GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
+
+        program = ShaderList::get_instance()->get_program(2);
+        program->glUse();
+        uniformViewportParams = program->getUniformLocation("viewportParams");
+        glUniform4f(uniformViewportParams, windowWidth, windowHeight,
+                    1. / windowWidth, 1. / windowHeight);
+        uniformObjWorld = program->getUniformLocation("matObjectToWorld");
+        uniformWorldCamera = program->getUniformLocation("matWorldToCamera");
+        uniformCameraClip = program->getUniformLocation("matCameraToClip");
+        glUniformMatrix4fv(uniformObjWorld, 1, GL_FALSE, glm::value_ptr(obj2world));
+        glUniformMatrix4fv(uniformWorldCamera, 1, GL_FALSE,
+                            glm::value_ptr(world2camera));
+        glUniformMatrix4fv(uniformCameraClip, 1, GL_FALSE,
+                            glm::value_ptr(camera2clip));
+        GLint screenTexUniform = program->getUniformLocation("screenTex");
+        GLint outlineTexUniform = program->getUniformLocation("outlineTex");
+        glUniform1i(screenTexUniform, 0);
+        glUniform1i(outlineTexUniform, 1);
+
+        glActiveTexture(GL_TEXTURE0);
+        glBindTexture(GL_TEXTURE_2D, renderAlbedoTex);
+        glActiveTexture(GL_TEXTURE1);
+        glBindTexture(GL_TEXTURE_2D, renderOutlineTex);
+
+        quadData->glDraw();
 
         glfwSwapBuffers(window);
     }
@@ -205,51 +324,64 @@ int main() {
     ShaderList::get_instance();
 
     std::vector<float> verts = {
-        -0.5f, -0.5f, -0.5f,  0.0f, 0.0f,
-         0.5f, -0.5f, -0.5f,  1.0f, 0.0f,
-         0.5f,  0.5f, -0.5f,  1.0f, 1.0f,
-         0.5f,  0.5f, -0.5f,  1.0f, 1.0f,
-        -0.5f,  0.5f, -0.5f,  0.0f, 1.0f,
-        -0.5f, -0.5f, -0.5f,  0.0f, 0.0f,
+        -0.5f, -0.5f, -0.5f,  0.0f, 0.0f, 0.0f, 0.0f, 0.0f,
+         0.5f, -0.5f, -0.5f,  1.0f, 0.0f, 0.0f, 0.0f, 0.0f,
+         0.5f,  0.5f, -0.5f,  1.0f, 1.0f, 0.0f, 0.0f, 0.0f,
+         0.5f,  0.5f, -0.5f,  1.0f, 1.0f, 0.0f, 0.0f, 0.0f,
+        -0.5f,  0.5f, -0.5f,  0.0f, 1.0f, 0.0f, 0.0f, 0.0f,
+        -0.5f, -0.5f, -0.5f,  0.0f, 0.0f, 0.0f, 0.0f, 0.0f,
 
-        -0.5f, -0.5f,  0.5f,  0.0f, 0.0f,
-         0.5f, -0.5f,  0.5f,  1.0f, 0.0f,
-         0.5f,  0.5f,  0.5f,  1.0f, 1.0f,
-         0.5f,  0.5f,  0.5f,  1.0f, 1.0f,
-        -0.5f,  0.5f,  0.5f,  0.0f, 1.0f,
-        -0.5f, -0.5f,  0.5f,  0.0f, 0.0f,
+        -0.5f, -0.5f,  0.5f,  0.0f, 0.0f, 0.0f, 0.0f, 0.0f,
+         0.5f, -0.5f,  0.5f,  1.0f, 0.0f, 0.0f, 0.0f, 0.0f,
+         0.5f,  0.5f,  0.5f,  1.0f, 1.0f, 0.0f, 0.0f, 0.0f,
+         0.5f,  0.5f,  0.5f,  1.0f, 1.0f, 0.0f, 0.0f, 0.0f,
+        -0.5f,  0.5f,  0.5f,  0.0f, 1.0f, 0.0f, 0.0f, 0.0f,
+        -0.5f, -0.5f,  0.5f,  0.0f, 0.0f, 0.0f, 0.0f, 0.0f,
 
-        -0.5f,  0.5f,  0.5f,  1.0f, 0.0f,
-        -0.5f,  0.5f, -0.5f,  1.0f, 1.0f,
-        -0.5f, -0.5f, -0.5f,  0.0f, 1.0f,
-        -0.5f, -0.5f, -0.5f,  0.0f, 1.0f,
-        -0.5f, -0.5f,  0.5f,  0.0f, 0.0f,
-        -0.5f,  0.5f,  0.5f,  1.0f, 0.0f,
+        -0.5f,  0.5f,  0.5f,  1.0f, 0.0f,0.0f, 0.0f, 0.0f,
+        -0.5f,  0.5f, -0.5f,  1.0f, 1.0f,0.0f, 0.0f, 0.0f,
+        -0.5f, -0.5f, -0.5f,  0.0f, 1.0f,0.0f, 0.0f, 0.0f,
+        -0.5f, -0.5f, -0.5f,  0.0f, 1.0f,0.0f, 0.0f, 0.0f,
+        -0.5f, -0.5f,  0.5f,  0.0f, 0.0f,0.0f, 0.0f, 0.0f,
+        -0.5f,  0.5f,  0.5f,  1.0f, 0.0f,0.0f, 0.0f, 0.0f,
 
-         0.5f,  0.5f,  0.5f,  1.0f, 0.0f,
-         0.5f,  0.5f, -0.5f,  1.0f, 1.0f,
-         0.5f, -0.5f, -0.5f,  0.0f, 1.0f,
-         0.5f, -0.5f, -0.5f,  0.0f, 1.0f,
-         0.5f, -0.5f,  0.5f,  0.0f, 0.0f,
-         0.5f,  0.5f,  0.5f,  1.0f, 0.0f,
+         0.5f,  0.5f,  0.5f,  1.0f, 0.0f,0.0f, 0.0f, 0.0f,
+         0.5f,  0.5f, -0.5f,  1.0f, 1.0f,0.0f, 0.0f, 0.0f,
+         0.5f, -0.5f, -0.5f,  0.0f, 1.0f,0.0f, 0.0f, 0.0f,
+         0.5f, -0.5f, -0.5f,  0.0f, 1.0f,0.0f, 0.0f, 0.0f,
+         0.5f, -0.5f,  0.5f,  0.0f, 0.0f,0.0f, 0.0f, 0.0f,
+         0.5f,  0.5f,  0.5f,  1.0f, 0.0f,0.0f, 0.0f, 0.0f,
 
-        -0.5f, -0.5f, -0.5f,  0.0f, 1.0f,
-         0.5f, -0.5f, -0.5f,  1.0f, 1.0f,
-         0.5f, -0.5f,  0.5f,  1.0f, 0.0f,
-         0.5f, -0.5f,  0.5f,  1.0f, 0.0f,
-        -0.5f, -0.5f,  0.5f,  0.0f, 0.0f,
-        -0.5f, -0.5f, -0.5f,  0.0f, 1.0f,
+        -0.5f, -0.5f, -0.5f,  0.0f, 1.0f,0.0f, 0.0f, 0.0f,
+         0.5f, -0.5f, -0.5f,  1.0f, 1.0f,0.0f, 0.0f, 0.0f,
+         0.5f, -0.5f,  0.5f,  1.0f, 0.0f,0.0f, 0.0f, 0.0f,
+         0.5f, -0.5f,  0.5f,  1.0f, 0.0f,0.0f, 0.0f, 0.0f,
+        -0.5f, -0.5f,  0.5f,  0.0f, 0.0f,0.0f, 0.0f, 0.0f,
+        -0.5f, -0.5f, -0.5f,  0.0f, 1.0f,0.0f, 0.0f, 0.0f,
 
-        -0.5f,  0.5f, -0.5f,  0.0f, 1.0f,
-         0.5f,  0.5f, -0.5f,  1.0f, 1.0f,
-         0.5f,  0.5f,  0.5f,  1.0f, 0.0f,
-         0.5f,  0.5f,  0.5f,  1.0f, 0.0f,
-        -0.5f,  0.5f,  0.5f,  0.0f, 0.0f,
-        -0.5f,  0.5f, -0.5f,  0.0f, 1.0f
+        -0.5f,  0.5f, -0.5f,  0.0f, 1.0f,0.0f, 0.0f, 0.0f,
+         0.5f,  0.5f, -0.5f,  1.0f, 1.0f,0.0f, 0.0f, 0.0f,
+         0.5f,  0.5f,  0.5f,  1.0f, 0.0f,0.0f, 0.0f, 0.0f,
+         0.5f,  0.5f,  0.5f,  1.0f, 0.0f,0.0f, 0.0f, 0.0f,
+        -0.5f,  0.5f,  0.5f,  0.0f, 0.0f,0.0f, 0.0f, 0.0f,
+        -0.5f,  0.5f, -0.5f,  0.0f, 1.0f,0.0f, 0.0f, 0.0f
     };
 
-    const size_t vertex_size = 5;
-    const size_t primative_size = 3;
+    constexpr size_t vertex_size = 5 + 3;
+    constexpr size_t primative_size = 3;
+    // generate vertex normals
+    for(size_t i = 0; i < verts.size(); i += vertex_size){
+        float* point = &verts.at(i);
+        glm::vec3 vec = glm::vec3(
+            point[0],
+            point[1],
+            point[2]
+        );
+        vec /= vec.length();
+        point[5] = vec.x;
+        point[6] = vec.y;
+        point[7] = vec.z;
+    }
     for(size_t i = 0; i < verts.size(); i += vertex_size * primative_size){
         float* pointA = &verts.at(i);
         float* pointB = &verts.at(i + vertex_size);
@@ -270,15 +402,29 @@ int main() {
             swap_verticies(pointB, pointC, vertex_size);
         }
     }
+    VertexData* cubeData = VertexData::create_from_vtx_uv_norm(verts);
 
-    VertexData* data = VertexData::create_from_vtx_uv(verts);
+    std::vector<float> quadVerts ={
+        0,0,0,0,0,
+        1,0,0,1,0,
+        0,1,0,0,1,
 
-    if (data) {
-        gameLoop(window, data);
+        0,1,0,0,1,
+        1,0,0,1,0,
+        1,1,0,1,1
+    };
+
+    VertexData* quadData = VertexData::create_from_vtx_uv(quadVerts);
+
+    if (cubeData) {
+        gameLoop(window, cubeData, quadData);
     }
     Input::uninit_instance();
 
-    delete data;
+    delete_rendertex();
+
+    delete quadData;
+    delete cubeData;
 
     glfwDestroyWindow(window);
     glfwTerminate();

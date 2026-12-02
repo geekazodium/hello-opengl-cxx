@@ -21,6 +21,7 @@ class VertexData final{
     public:
     // static std::optional<VertexData> create_from_vtx_elem(std::vector<float> vertexData, int vertexSize, std::vector<int> indicies);
     static VertexData* create_from_vtx_uv(std::vector<float> vertexData);
+    static VertexData* create_from_vtx_uv_norm(std::vector<float> vertexData);
 
     void glDraw();
     FORBID_COPY(VertexData)
