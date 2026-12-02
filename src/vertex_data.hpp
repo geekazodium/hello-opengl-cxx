@@ -1,8 +1,9 @@
 #include <GL/gl.h>
 #include <GL/glext.h>
-#include <optional>
+#include "class_utils.hpp"
 #include <vector>
-struct VertexData final{
+
+class VertexData final{
     private:
     GLuint vertexAttr;
     GLuint vertexBuf;
@@ -19,7 +20,9 @@ struct VertexData final{
 
     public:
     // static std::optional<VertexData> create_from_vtx_elem(std::vector<float> vertexData, int vertexSize, std::vector<int> indicies);
-    static std::optional<VertexData> create_from_vtx_uv(std::vector<float> vertexData);
+    static VertexData* create_from_vtx_uv(std::vector<float> vertexData);
 
     void glDraw();
+    FORBID_COPY(VertexData)
+    ~VertexData();
 };

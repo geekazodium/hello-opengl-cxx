@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <glm/common.hpp>
 #include <glm/ext/matrix_clip_space.hpp>
 #include <glm/ext/matrix_float4x4.hpp>
@@ -5,7 +6,9 @@
 #include <glm/ext/matrix_transform.hpp>
 #include <glm/ext/vector_float2_precision.hpp>
 #include <glm/ext/vector_float3.hpp>
+#include <glm/ext/vector_float3_precision.hpp>
 #include <glm/fwd.hpp>
+#include <glm/geometric.hpp>
 #include <glm/trigonometric.hpp>
 #include <optional>
 #include <vector>
@@ -17,6 +20,7 @@
 #include <cstddef>
 #include <iostream>
 
+#include <glm/gtx/string_cast.hpp>
 #include <glm/glm.hpp>
 #include <glm/matrix.hpp>
 #include <glm/gtc/type_ptr.hpp>
@@ -112,7 +116,7 @@ void setup_camera(glm::mat4* world2camera, glm::mat4* camera2clip){
 
 #define PI (glm::pi<float>())
 
-void gameLoop(GLFWwindow *window, VertexData data) {
+void gameLoop(GLFWwindow *window, VertexData* data) {
 
     while (!glfwWindowShouldClose(window)) {
         Input::poll();
@@ -129,9 +133,9 @@ void gameLoop(GLFWwindow *window, VertexData data) {
         glClear(GL_DEPTH_BUFFER_BIT | GL_COLOR_BUFFER_BIT);
 
         glEnable(GL_DEPTH_TEST);
-        // glEnable(GL_CULL_FACE);
         glDepthFunc(GL_LEQUAL);
-        glCullFace(GL_FRONT);
+        glEnable(GL_CULL_FACE);
+        glCullFace(GL_BACK);
         glm::mat4 obj2world = glm::mat4(
             1,0,0,0,
             0,1,0,0,
@@ -140,7 +144,7 @@ void gameLoop(GLFWwindow *window, VertexData data) {
         );
 
         
-        auto program = ShaderList::get_instance()->get_program(0);
+        auto program = ShaderList::get_instance() ->get_program(0);
         program->glUse();
         GLint uniformViewportParams = program->getUniformLocation("viewportParams");
         glUniform4f(uniformViewportParams, windowWidth, windowHeight, 1. / windowWidth,1. / windowHeight);
@@ -151,18 +155,31 @@ void gameLoop(GLFWwindow *window, VertexData data) {
         glUniformMatrix4fv(uniformWorldCamera, 1, GL_FALSE, glm::value_ptr(world2camera));
         glUniformMatrix4fv(uniformCameraClip, 1, GL_FALSE, glm::value_ptr(camera2clip));
 
-        data.glDraw();
+        data->glDraw();
 
         glm::mat4 mat = glm::mat4(15);
         mat[3].w = 1.0f;
 
         glUniformMatrix4fv(uniformObjWorld, 1, GL_FALSE, glm::value_ptr(mat));
 
-        data.glDraw();
+        glCullFace(GL_FRONT);
+
+        data->glDraw();
 
         glfwSwapBuffers(window);
     }
 }
+
+void swap_verticies(float* a, float* b, size_t vertex_size){
+    for(size_t v = 0; v < vertex_size; v++){
+        float tmp = *a;
+        *a = *b;
+        *b = tmp;
+        b ++;
+        a ++;
+    }
+}
+
 int main() {
     glfwInit();
     glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR, 3);
@@ -185,6 +202,8 @@ int main() {
     glfwSetFramebufferSizeCallback(window, updateFrameBufferSize);
 
     Input::init_instance(window);
+    ShaderList::get_instance();
+
     std::vector<float> verts = {
         -0.5f, -0.5f, -0.5f,  0.0f, 0.0f,
          0.5f, -0.5f, -0.5f,  1.0f, 0.0f,
@@ -228,11 +247,39 @@ int main() {
         -0.5f,  0.5f,  0.5f,  0.0f, 0.0f,
         -0.5f,  0.5f, -0.5f,  0.0f, 1.0f
     };
-    std::optional<VertexData> data = VertexData::create_from_vtx_uv(verts);
+
+    const size_t vertex_size = 5;
+    const size_t primative_size = 3;
+    for(size_t i = 0; i < verts.size(); i += vertex_size * primative_size){
+        float* pointA = &verts.at(i);
+        float* pointB = &verts.at(i + vertex_size);
+        float* pointC = &verts.at(i + vertex_size * 2);
+        glm::vec3 sideB = glm::vec3(
+            pointB[0] - pointA[0], 
+            pointB[1] - pointA[1], 
+            pointB[2] - pointA[2]
+        );
+        glm::vec3 sideC = glm::vec3(
+            pointC[0] - pointA[0], 
+            pointC[1] - pointA[1], 
+            pointC[2] - pointA[2]
+        );
+        glm::vec3 normal = glm::cross(sideB, sideC);
+        float dot = glm::dot(normal, glm::vec3(pointA[0], pointA[1], pointA[2]));
+        if(dot < 0){
+            swap_verticies(pointB, pointC, vertex_size);
+        }
+    }
+
+    VertexData* data = VertexData::create_from_vtx_uv(verts);
 
     if (data) {
-        gameLoop(window, *data);
+        gameLoop(window, data);
     }
+    Input::uninit_instance();
+
+    delete data;
+
     glfwDestroyWindow(window);
     glfwTerminate();
     return 0;

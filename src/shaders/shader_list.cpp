@@ -5,7 +5,7 @@
 
 ShaderList* ShaderList::get_instance(){
 
-    static std::optional<ShaderList> instance;
+    static ShaderList* instance;
 
     if(!instance){
         std::optional<ShaderProgram> error_program;
@@ -30,7 +30,7 @@ ShaderList* ShaderList::get_instance(){
             }
         }
         if(error_program){
-            instance = ShaderList(error_program.value(), programs);
+            instance = new ShaderList(error_program.value(), programs);
         }
     }
     if(instance){

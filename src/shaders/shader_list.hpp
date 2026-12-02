@@ -1,7 +1,8 @@
 #include <vector>
 #include "shader_program.hpp"
+#include "../class_utils.hpp"
 
-class ShaderList{
+class ShaderList final{
 private:
     ShaderList(ShaderProgram error_program, std::vector<ShaderProgram> shader_programs);
     // ~ShaderList();
@@ -12,4 +13,6 @@ private:
 public:
     static ShaderList* get_instance();
     ShaderProgram* get_program(size_t index);
+
+    FORBID_COPY(ShaderList)
 };

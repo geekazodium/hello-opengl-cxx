@@ -10,12 +10,15 @@
 Input* instance_ptr = nullptr;
 
 void Input::init_instance(GLFWwindow* window){
-    static Input instance = Input(window);
-    instance_ptr = &instance;
+    instance_ptr = new Input(window);
     glfwSetCursorPosCallback(window, Input::mouse_callback);
 }
 
-Input::Input(GLFWwindow* window): last_mouse_pos(0),window(window){
+void Input::uninit_instance(){
+    delete instance_ptr;
+}
+
+Input::Input(GLFWwindow* window): last_mouse_pos(0),mouse_pos(0),window(window){
     std::cout << "input initialized\n" << "window: " << window << std::endl;
 }
 
