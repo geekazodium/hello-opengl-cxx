@@ -5,6 +5,7 @@
 
 class Input final{
     private:
+    static Input* instance_ptr;
     Input(GLFWwindow* window);
 
     glm::highp_vec2 last_mouse_pos;
