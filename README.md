@@ -14,6 +14,7 @@ habit of OOP, or specifically:
 
 >    compile time hierarchy of encapsulation that matches the 
 >    domain model 
+
 *(Verbatim Casey Muratori's definition in the presentation he gave titled The Big OOPs: Anatomy of a Thirty-five-year Mistake)* 
 
 Unlearning the habit of OOP'ing everything has been not easy.
